@@ -1,6 +1,8 @@
 import re
 import jwt
+from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from django.http import JsonResponse
 
@@ -9,6 +11,7 @@ from apps.accounts.security import (
     clear_failed_logins,
     create_access_token,
     create_refresh_token,
+    create_reset_token,
     decode_token,
     get_client_ip,
     hash_password,
@@ -61,6 +64,8 @@ def register_view(request):
         full_name=full_name,
         phone=phone,
         is_active=True,
+        pdn_consent_at=timezone.now(),
+        pdn_consent_version="1.0",
     )
     log_audit(user, "USER_REGISTER", "USER", user.id)
     return JsonResponse(
@@ -162,9 +167,13 @@ def me_view(request):
                 fields["phone"] = "Некорректный формат телефона"
             else:
                 user.phone = phone
+        if "notify_sms" in data:
+            user.notify_sms = bool(data["notify_sms"])
+        if "notify_email" in data:
+            user.notify_email = bool(data["notify_email"])
         if fields:
             return json_error("Ошибка валидации профиля", status=400, fields=fields)
-        user.save(update_fields=["full_name", "phone"])
+        user.save(update_fields=["full_name", "phone", "notify_sms", "notify_email"])
         log_audit(user, "PROFILE_UPDATE", "USER", user.id)
         return JsonResponse({"user": user.to_public_dict()}, status=200)
 
@@ -173,8 +182,90 @@ def me_view(request):
         user.email = f"deleted_{user.id}@anonymized.local"
         user.full_name = "Удалённый пользователь"
         user.phone = ""
+        user.notify_sms = False
+        user.notify_email = False
         user.password_hash = hash_password(f"deleted-{user.id}-locked")
         user.is_active = False
         user.save()
         log_audit(user, "USER_PDN_ERASED", "USER", user.id)
     return JsonResponse({"message": "Персональные данные удалены, учётная запись деактивирована"}, status=200)
+
+
+@require_http_methods(["POST"])
+@require_auth
+def change_password_view(request):
+    user: User = request.current_user
+    data, err = parse_json_body(request)
+    if err:
+        return err
+
+    old_password = str(data.get("old_password", ""))
+    new_password = str(data.get("new_password", ""))
+    fields = {}
+    if not old_password:
+        fields["old_password"] = "Укажите текущий пароль"
+    if len(new_password) < 8 or len(new_password) > 128:
+        fields["new_password"] = "Новый пароль должен содержать от 8 до 128 символов"
+    if fields:
+        return json_error("Ошибка валидации смены пароля", status=400, fields=fields)
+
+    if not verify_password(user.password_hash, old_password):
+        return json_error("Неверный текущий пароль", status=400)
+
+    user.password_hash = hash_password(new_password)
+    user.save(update_fields=["password_hash"])
+    log_audit(user, "PASSWORD_CHANGED", "USER", user.id)
+    return JsonResponse({"message": "Пароль успешно изменён"}, status=200)
+
+
+@require_http_methods(["POST"])
+def password_reset_request_view(request):
+    data, err = parse_json_body(request)
+    if err:
+        return err
+
+    email = str(data.get("email", "")).strip().lower()
+    if not email or not EMAIL_RE.match(email):
+        return json_error("Укажите корректный email", status=400)
+
+    resp: dict = {
+        "message": "Если учётная запись существует, инструкция по сбросу пароля сформирована."
+    }
+    user = User.objects.filter(email=email, is_active=True).first()
+    if user:
+        token = create_reset_token(user, ttl_minutes=15)
+        log_audit(user, "PASSWORD_RESET_REQUESTED", "USER", user.id)
+        if settings.INTEGRATIONS_MODE == "demo":
+            resp["demo_reset_token"] = token
+    return JsonResponse(resp, status=200)
+
+
+@require_http_methods(["POST"])
+def password_reset_confirm_view(request):
+    data, err = parse_json_body(request)
+    if err:
+        return err
+
+    token = str(data.get("token", "")).strip()
+    new_password = str(data.get("new_password", ""))
+    if not token:
+        return json_error("Укажите токен сброса пароля", status=400)
+    if len(new_password) < 8 or len(new_password) > 128:
+        return json_error("Новый пароль должен содержать от 8 до 128 символов", status=400)
+
+    try:
+        payload = decode_token(token, expected_type="password_reset")
+        user_id = int(payload["sub"])
+    except jwt.ExpiredSignatureError:
+        return json_error("Срок действия токена сброса истёк", status=400)
+    except (jwt.InvalidTokenError, ValueError):
+        return json_error("Недействительный токен сброса пароля", status=400)
+
+    user = User.objects.filter(id=user_id, is_active=True).first()
+    if not user:
+        return json_error("Пользователь не найден или заблокирован", status=404)
+
+    user.password_hash = hash_password(new_password)
+    user.save(update_fields=["password_hash"])
+    log_audit(user, "PASSWORD_RESET_CONFIRMED", "USER", user.id)
+    return JsonResponse({"message": "Пароль успешно восстановлен. Теперь можно войти."}, status=200)
