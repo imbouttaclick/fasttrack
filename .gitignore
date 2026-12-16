@@ -22,6 +22,11 @@ logs/
 staticfiles/
 media/
 
+# Node.js & Vite frontend
+client/node_modules/
+client/dist/
+npm-debug.log*
+
 # OS & IDE
 .DS_Store
 Thumbs.db

@@ -1,19 +1,19 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME:-fasttrack_db}
       POSTGRES_USER: ${DB_USER:-fasttrack_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-fasttrack_local_dev_pw}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-fasttrack_user} -d ${DB_NAME:-fasttrack_db}"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 12
 
   server:
     build:
@@ -26,6 +26,9 @@ services:
       DB_ENGINE: postgres
       DB_HOST: db
       DB_PORT: 5432
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,server}
+    volumes:
+      - media_data:/app/server/media
     depends_on:
       db:
         condition: service_healthy
@@ -39,8 +42,11 @@ services:
     restart: unless-stopped
     depends_on:
       - server
+    volumes:
+      - media_data:/usr/share/nginx/media:ro
     ports:
       - "8080:80"
 
 volumes:
   pgdata:
+  media_data:

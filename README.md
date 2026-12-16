@@ -1,69 +1,69 @@
 # FastTrack — веб-приложение для курьерской доставки и отслеживания отправлений
 
-Веб-сервис **FastTrack** автоматизирует полный цикл деятельности курьерской службы: оформление заявки (включая гостевой режим без регистрации), расчёт расстояния и стоимости по карте в реальном времени, генерацию уникального трек-номера, публичное отслеживание, работу курьеров с пулом свободных заказов, онлайн-оплату, отзывы, управление тарифами и аудит действий администратора.
+Полнофункциональное веб-приложение для автоматизации приёма заявок на курьерскую доставку, автоматического расчёта расстояния и маршрута по карте, онлайн-оплаты, публичного отслеживания отправлений по трек-номеру, а также управления работой курьеров и аналитики службы доставки.
+
+Репозиторий исходного кода: **https://github.com/imbouttaclick/fasttrack**
 
 ## Стек технологий
-- **Бэкенд:** Python 3.11+ (совместим с 3.14), Django 6, Gunicorn, PyJWT (`HS256`), Argon2id (`argon2-cffi`)
-- **Фронтенд:** HTML5, CSS3, Bootstrap 5, Vanilla JavaScript (SPA, взаимодействие строго через REST API)
-- **БД:** PostgreSQL 16 (и SQLite для быстрого локального запуска)
-- **Инфраструктура:** Docker, Docker Compose, Nginx
+
+- **Бэкенд:** Python 3.12, Django 6, REST API (`JSON`), Argon2id (`argon2-cffi`), JWT (`HS256` access + refresh + password reset), OpenAPI 3.0.3 / Swagger UI (`/api/docs`)
+- **Фронтенд:** TypeScript 5, Vite 6, Bootstrap 5, Bootstrap Icons, Leaflet + OpenStreetMap + OSRM (карты и маршрутизация), Chart.js (аналитика), QRCode (накладные)
+- **База данных:** PostgreSQL 18 (в Docker и промышленном контуре), SQLite (для быстрого автономного прогона)
+- **Инфраструктура и деплой:** Docker, Docker Compose, Gunicorn, Nginx (2-stage сборка фронтенда), пример конфигурации Caddy для авто-HTTPS на VDS
 
 ## Требования
-- **Через Docker:** Docker Engine 24+ и Docker Compose v2+
-- **Локально без Docker:** Python 3.11+, pip (и PostgreSQL 15+ при использовании `DB_ENGINE=postgres`)
 
-## Быстрый старт (Docker Compose)
+- Docker и Docker Compose v2+ (`docker compose`)
+- Для локальной разработки без Docker: Python 3.11+ и Node.js 20+
+
+## Быстрый старт (Docker Compose + PostgreSQL 18)
 
 ```bash
-git clone https://github.com/fedorov-ia/fasttrack-web.git
-cd fasttrack-web
-cp .env.example .env   # заполните секретные ключи и пароль БД
+git clone https://github.com/imbouttaclick/fasttrack.git
+cd fasttrack
+cp .env.example .env
 docker compose up --build -d
-# Приложение доступно на http://localhost:8080
 ```
 
-## Локальный запуск без Docker
+После запуска:
+- Веб-приложение: `http://localhost:8080/`
+- Спецификация API (Swagger UI): `http://localhost:8080/api/docs`
+- Проверка готовности: `http://localhost:8080/api/health`
 
-```bash
-cd server
-python -m venv .venv
-# Windows PowerShell: .\.venv\Scripts\Activate.ps1
-# Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
+### Демо-учётные записи (создаются автоматически при старте)
 
-cd ..
-cp .env.example .env   # по умолчанию DB_ENGINE=sqlite
-cd server/src
-python manage.py migrate
-python manage.py seed_demo
-python manage.py runserver 127.0.0.1:8000
-# Откройте http://127.0.0.1:8000 в браузере
-```
-
-### Демо-аккаунты (создаются командой `seed_demo`)
-- **Клиент:** `client1@fasttrack.local` / `Client123!`
-- **Курьер:** `courier1@fasttrack.local` / `Courier123!`
-- **Администратор:** `admin@fasttrack.local` / `Admin123!`
+| Роль | Email | Пароль |
+|---|---|---|
+| Клиент 1 | `client1@fasttrack.local` | `Client123!` |
+| Клиент 2 | `client2@fasttrack.local` | `Client123!` |
+| Курьер 1 | `courier1@fasttrack.local` | `Courier123!` |
+| Курьер 2 | `courier2@fasttrack.local` | `Courier123!` |
+| Администратор | `admin@fasttrack.local` | `Admin123!` |
 
 ## Структура проекта
 
 ```text
 fasttrack/
-├── server/
-│   ├── src/
-│   │   ├── config/          # settings.py (.env), urls.py, middleware.py
-│   │   └── apps/
-│   │       ├── accounts/    # роли, пользователи, Argon2id, JWT, RBAC, audit_logs
-│   │       ├── orders/      # заказы, калькулятор, трекинг, курьеры, админ-API
-│   │       └── integrations/# Яндекс.Карты, ЮKassa, SMS.ru (demo / real)
-│   ├── migrations/          # SQL-скрипты (001_create_schema.sql, 002_seed_data.sql)
-│   ├── tests/               # модульные и интеграционные тесты (pytest)
-│   ├── requirements.txt
-│   └── pytest.ini
-├── client/src/              # SPA на HTML5, CSS3, Bootstrap 5, JS
-├── sql/schema.sql           # полный DDL PostgreSQL по физической модели ЛР №3
-├── docker/                  # Dockerfile для Python, Nginx и init.sql для PostgreSQL
-├── docs/                    # бриф, ТЗ и отчёты ЛР №1–3
+├── server/                    # Серверная часть (Python / Django REST API)
+│   ├── src/                   # Конфигурация и приложения accounts, orders, integrations
+│   ├── tests/                 # Модульные, интеграционные и ИБ-тесты (pytest)
+│   ├── migrations/            # SQL-скрипты схемы и начальных данных
+│   └── requirements.txt
+├── client/                    # Клиентская часть (Vite + TypeScript + Bootstrap 5 + Leaflet)
+│   ├── index.html
+│   ├── package.json
+│   └── src/
+├── sql/
+│   └── schema.sql             # Актуальный дамп схемы PostgreSQL 18
+├── docker/
+│   ├── nginx/                 # Multi-stage Dockerfile (Node 22 + Nginx 1.27) и nginx.conf
+│   ├── python/                # Dockerfile для Django + Gunicorn
+│   ├── postgres/              # Инициализация PostgreSQL 18 (init.sql)
+│   └── Caddyfile              # Конфиг Caddy с автоматическим Let's Encrypt HTTPS для VDS
+├── scripts/
+│   ├── backup_db.sh           # Резервное копирование PostgreSQL (pg_dump)
+│   └── restore_db.sh          # Восстановление из резервной копии
+├── docs/                      # ТЗ, бриф и отчёты предыдущих этапов
 ├── docker-compose.yml
 ├── .env.example
 ├── .gitignore
@@ -74,31 +74,38 @@ fasttrack/
 
 | Переменная | Описание | По умолчанию |
 |---|---|---|
-| `DJANGO_SECRET_KEY` | Секретный ключ Django | задаётся в `.env` |
-| `DJANGO_DEBUG` | Режим отладки (`True` / `False`) | `False` |
-| `DJANGO_ALLOWED_HOSTS` | Разрешённые хосты через запятую | `localhost,127.0.0.1` |
-| `DB_ENGINE` | Драйвер БД (`postgres` или `sqlite`) | `sqlite` |
+| `DJANGO_SECRET_KEY` | Секретный ключ Django | `change-me-...` |
+| `DJANGO_DEBUG` | Режим отладки | `True` |
+| `DJANGO_ALLOWED_HOSTS` | Разрешённые хосты | `localhost,127.0.0.1,server,0.0.0.0` |
+| `DB_ENGINE` | Драйвер БД (`sqlite` или `postgres`) | `sqlite` (`postgres` в Docker) |
 | `DB_HOST` | Хост PostgreSQL | `db` |
 | `DB_PORT` | Порт PostgreSQL | `5432` |
-| `DB_NAME` | Имя базы данных | `fasttrack_db` |
+| `DB_NAME` | Имя БД | `fasttrack_db` |
 | `DB_USER` | Пользователь БД | `fasttrack_user` |
-| `DB_PASSWORD` | Пароль пользователя БД | задаётся в `.env` |
-| `JWT_SECRET` | Ключ подписи JWT (`HS256`) | задаётся в `.env` |
+| `DB_PASSWORD` | Пароль БД | `change_me_strong_password` |
+| `JWT_SECRET` | Секрет подписи JWT (`HS256`) | `change-me-...` |
 | `JWT_ACCESS_TTL_MINUTES` | Время жизни access-токена (мин) | `60` |
 | `JWT_REFRESH_TTL_DAYS` | Время жизни refresh-токена (дн) | `7` |
-| `INTEGRATIONS_MODE` | Режим интеграций (`demo` или `real`) | `demo` |
+| `INTEGRATIONS_MODE` | Режим внешних сервисов (`demo` / `real`) | `demo` |
 
-## Разработка и запуск тестов
+## Локальная разработка и тестирование
 
 ```bash
-cd server
+# Сборка фронтенда (TypeScript + Vite)
+cd client
+npm ci
+npm run build
+
+# Запуск бэкенда без Docker
+cd ../server
+python -m venv .venv
+.venv/Scripts/activate   # или source .venv/bin/activate на Linux/macOS
+pip install -r requirements.txt
+python src/manage.py migrate
+python src/manage.py seed_demo
+python src/manage.py runserver 127.0.0.1:8000
+
+# Прогон автотестов локально или внутри Docker-контейнера против PostgreSQL 18
 pytest -v
+docker compose exec -T server sh -c "cd /app/server && pytest -v"
 ```
-
-## Развёртывание на VDS (Ubuntu + HTTPS)
-1. Установите Docker и Docker Compose на сервере, клонируйте репозиторий и создайте `.env` с `DJANGO_DEBUG=False`, `DB_ENGINE=postgres` и стойкими ключами.
-2. Запустите `docker compose up --build -d`.
-3. Настройте обратный прокси с SSL-сертификатом Let's Encrypt (`certbot --nginx`) по шаблону в `docker/nginx/nginx.conf`.
-
-## Автор
-Федоров И.А., группа ИВТб-3303-05-00, ВятГУ, 2026.

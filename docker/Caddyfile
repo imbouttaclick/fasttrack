@@ -1,0 +1,13 @@
+# Пример конфигурации Caddy для автоматического HTTPS (Let's Encrypt) на VDS (ТЗ §5.4.2)
+fasttrack.example.ru {
+    encode gzip
+    handle /api/* {
+        reverse_proxy server:8000
+    }
+    handle /media/* {
+        reverse_proxy nginx:80
+    }
+    handle {
+        reverse_proxy nginx:80
+    }
+}

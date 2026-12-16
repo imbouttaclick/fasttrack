@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -8,11 +9,13 @@ PROJECT_ROOT = BASE_DIR.parent.parent
 
 load_dotenv(PROJECT_ROOT / ".env")
 
+TESTING = "pytest" in sys.modules or os.environ.get("FASTTRACK_TESTING", "") == "1"
+
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-fallback-only-for-tests")
 DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() in ("1", "true", "yes")
 ALLOWED_HOSTS = [
     h.strip()
-    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,server").split(",")
     if h.strip()
 ]
 
@@ -74,8 +77,11 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
-STATICFILES_DIRS = [PROJECT_ROOT / "client" / "src"]
-CLIENT_DIR = PROJECT_ROOT / "client" / "src"
+CLIENT_DIST_DIR = PROJECT_ROOT / "client" / "dist"
+CLIENT_DIR = CLIENT_DIST_DIR if (CLIENT_DIST_DIR / "index.html").exists() else PROJECT_ROOT / "client" / "src"
+STATICFILES_DIRS = [CLIENT_DIR] if CLIENT_DIR.exists() else []
+MEDIA_URL = "/media/"
+MEDIA_ROOT = PROJECT_ROOT / "server" / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
