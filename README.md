@@ -109,3 +109,12 @@ python src/manage.py runserver 127.0.0.1:8000
 pytest -v
 docker compose exec -T server sh -c "cd /app/server && pytest -v"
 ```
+
+## Деплой в облако (Render.com — бесплатно с HTTPS)
+
+Репозиторий содержит `render.yaml` и `Dockerfile.render` (единый контейнер: Vite dist + Django + Gunicorn) с поддержкой `DATABASE_URL`:
+
+1. Зайдите на [dashboard.render.com](https://dashboard.render.com/) через GitHub.
+2. Нажмите **New +** → **Blueprint** и выберите репозиторий `imbouttaclick/fasttrack`.
+3. Нажмите **Apply** — Render автоматически создаст БД `fasttrack-db` и веб-сервис `fasttrack-web` с бесплатным HTTPS.
+4. После завершения сборки откройте выданный URL `https://fasttrack-web-....onrender.com`.
