@@ -919,7 +919,7 @@ def courier_update_status_view(request, order_id: int):
 
     with transaction.atomic():
         order = (
-            Order.objects.select_for_update()
+            Order.objects.select_for_update(of=("self",))
             .select_related("tariff", "pickup_address", "delivery_address", "courier__user", "client")
             .filter(id=order_id)
             .first()

@@ -2,6 +2,7 @@ import json
 from decimal import Decimal
 import jwt
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 
 from apps.accounts.models import AuditLog, Role, User
@@ -337,3 +338,273 @@ def test_security_validation_sqli_token_in_url_and_rate_limit(seeded_db):
         content_type="application/json",
     )
     assert blocked.status_code == 429
+
+
+# ==================== 4. РАСШИРЕННЫЕ СЦЕНАРИИ ТЗ (v2.0) ====================
+
+
+@pytest.mark.django_db
+def test_v2_public_tariffs_map_suggest_and_route_geometry(seeded_db):
+    c = Client()
+    tar_resp = c.get("/api/tariffs")
+    assert tar_resp.status_code == 200
+    tariffs = _json(tar_resp)["tariffs"]
+    assert len(tariffs) >= 3
+
+    sug_resp = c.get("/api/maps/suggest?q=Московская")
+    assert sug_resp.status_code == 200
+    suggestions = _json(sug_resp)["suggestions"]
+    assert len(suggestions) >= 1
+    assert "lat" in suggestions[0] and "lng" in suggestions[0]
+
+    calc_resp = c.post(
+        "/api/orders/calculate",
+        data=json.dumps(
+            {
+                "pickup_address": "г. Киров, ул. Московская, д. 36",
+                "delivery_address": "г. Киров, ул. Воровского, д. 71",
+                "weight_kg": "2.0",
+            }
+        ),
+        content_type="application/json",
+    )
+    assert calc_resp.status_code == 200
+    calc = _json(calc_resp)
+    assert len(calc["route_geometry"]) >= 2
+    assert len(calc["tariff_quotes"]) >= 3
+
+
+@pytest.mark.django_db
+def test_v2_claim_guest_order_and_client_filters(seeded_db):
+    c = Client()
+    cl_tok = _login(c, "client1@fasttrack.local", "Client123!")["access_token"]
+
+    # Пытаемся привязать гостевой заказ FT-20261216-GUEST1 по телефону +79001112233
+    claim_ok = c.post(
+        "/api/orders/claim",
+        data=json.dumps({"track_number": "FT-20261216-GUEST1", "contact": "+79001112233"}),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {cl_tok}",
+    )
+    assert claim_ok.status_code == 200
+    assert _json(claim_ok)["order"]["track_number"] == "FT-20261216-GUEST1"
+
+    # Фильтрация списка заказов клиента по строке поиска
+    filtered = c.get(
+        "/api/orders?search=GUEST1",
+        HTTP_AUTHORIZATION=f"Bearer {cl_tok}",
+    )
+    assert filtered.status_code == 200
+    assert len(_json(filtered)["orders"]) == 1
+
+
+@pytest.mark.django_db
+def test_v2_cancel_order_triggers_refund(seeded_db):
+    c = Client()
+    cl_tok = _login(c, "client1@fasttrack.local", "Client123!")["access_token"]
+    o5 = Order.objects.get(track_number="FT-20261216-DEMO05")
+    assert o5.payments.filter(status="SUCCEEDED").exists()
+
+    cancel_resp = c.post(
+        f"/api/orders/{o5.id}/cancel",
+        data=json.dumps({"reason": "Изменились планы"}),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {cl_tok}",
+    )
+    assert cancel_resp.status_code == 200
+    data = _json(cancel_resp)
+    assert data["order"]["status"] == "CANCELLED"
+    assert data["refund"]["status"] == "REFUNDED"
+
+
+@pytest.mark.django_db
+def test_v2_password_change_and_reset_flow(seeded_db):
+    c = Client()
+    cl_tok = _login(c, "client2@fasttrack.local", "Client123!")["access_token"]
+
+    ch = c.post(
+        "/api/auth/change-password",
+        data=json.dumps({"old_password": "Client123!", "new_password": "NewClientPass#2"}),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {cl_tok}",
+    )
+    assert ch.status_code == 200
+
+    # Запрос сброса в demo-режиме возвращает demo_reset_token
+    req = c.post(
+        "/api/auth/password-reset/request",
+        data=json.dumps({"email": "client2@fasttrack.local"}),
+        content_type="application/json",
+    )
+    assert req.status_code == 200
+    token = _json(req)["demo_reset_token"]
+
+    conf = c.post(
+        "/api/auth/password-reset/confirm",
+        data=json.dumps({"token": token, "new_password": "RestoredPass#3"}),
+        content_type="application/json",
+    )
+    assert conf.status_code == 200
+    assert _login(c, "client2@fasttrack.local", "RestoredPass#3")["user"]["email"] == "client2@fasttrack.local"
+
+
+@pytest.mark.django_db
+def test_v2_profile_notifications_settings_and_bell(seeded_db):
+    c = Client()
+    cl_tok = _login(c, "client1@fasttrack.local", "Client123!")["access_token"]
+
+    upd = c.patch(
+        "/api/auth/me",
+        data=json.dumps({"notify_sms": False, "notify_email": True}),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {cl_tok}",
+    )
+    assert upd.status_code == 200
+    assert _json(upd)["user"]["notify_sms"] is False
+
+    notifs = c.get("/api/orders/notifications", HTTP_AUTHORIZATION=f"Bearer {cl_tok}")
+    assert notifs.status_code == 200
+    assert len(_json(notifs)["notifications"]) >= 1
+
+
+@pytest.mark.django_db
+def test_v2_courier_profile_gps_and_tracking_coords(seeded_db):
+    c = Client()
+    cur_tok = _login(c, "courier2@fasttrack.local", "Courier123!")["access_token"]
+
+    upd = c.patch(
+        "/api/courier/profile",
+        data=json.dumps(
+            {
+                "is_available": True,
+                "vehicle_type": "Электросамокат",
+                "current_lat": 58.6044,
+                "current_lng": 49.6555,
+            }
+        ),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {cur_tok}",
+    )
+    assert upd.status_code == 200
+    assert _json(upd)["profile"]["vehicle_type"] == "Электросамокат"
+
+    tr = c.get("/api/tracking/FT-20261215-DEMO02")
+    assert tr.status_code == 200
+    tr_data = _json(tr)
+    assert tr_data["courier_coords"] == [58.6044, 49.6555]
+    assert tr_data["courier_vehicle"] == "Электросамокат"
+
+
+@pytest.mark.django_db
+def test_v2_courier_photo_upload_validation(seeded_db, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    c = Client()
+    cur_tok = _login(c, "courier1@fasttrack.local", "Courier123!")["access_token"]
+    o5 = Order.objects.get(track_number="FT-20261216-DEMO05")
+
+    # Поддельный файл с неверным расширением и заголовком отклоняется
+    bad_file = SimpleUploadedFile("malware.exe", b"MZ\x90\x00", content_type="application/octet-stream")
+    r_bad = c.post(
+        f"/api/courier/orders/{o5.id}/photo",
+        data={"photo": bad_file},
+        HTTP_AUTHORIZATION=f"Bearer {cur_tok}",
+    )
+    assert r_bad.status_code == 400
+
+    # Валидный PNG с корректной сигнатурой принимается
+    valid_png = SimpleUploadedFile(
+        "proof.png",
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00",
+        content_type="image/png",
+    )
+    r_ok = c.post(
+        f"/api/courier/orders/{o5.id}/photo",
+        data={"photo": valid_png},
+        HTTP_AUTHORIZATION=f"Bearer {cur_tok}",
+    )
+    assert r_ok.status_code == 201
+    assert _json(r_ok)["delivery_photo"].startswith("/media/deliveries/")
+
+
+@pytest.mark.django_db
+def test_v2_admin_create_block_user_and_stats_14_days(seeded_db):
+    c = Client()
+    adm_tok = _login(c, "admin@fasttrack.local", "Admin123!")["access_token"]
+
+    # Создание пользователя администратором
+    cr = c.post(
+        "/api/admin/users",
+        data=json.dumps(
+            {
+                "email": "created_courier@fasttrack.local",
+                "password": "StrongPass99!",
+                "full_name": "Новый Курьер",
+                "role": "COURIER",
+            }
+        ),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {adm_tok}",
+    )
+    assert cr.status_code == 201
+    new_uid = _json(cr)["user"]["id"]
+
+    # Дубль email отклонён с 409
+    dup = c.post(
+        "/api/admin/users",
+        data=json.dumps(
+            {
+                "email": "created_courier@fasttrack.local",
+                "password": "StrongPass99!",
+                "full_name": "Дубль",
+                "role": "CLIENT",
+            }
+        ),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {adm_tok}",
+    )
+    assert dup.status_code == 409
+
+    # Вход созданного курьера -> затем блокировка -> действующий токен сразу отклоняется с 401
+    new_tok = _login(c, "created_courier@fasttrack.local", "StrongPass99!")["access_token"]
+    blk = c.patch(
+        f"/api/admin/users/{new_uid}",
+        data=json.dumps({"is_active": False}),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {adm_tok}",
+    )
+    assert blk.status_code == 200
+    assert c.get("/api/auth/me", HTTP_AUTHORIZATION=f"Bearer {new_tok}").status_code == 401
+
+    # Аналитика за 14 дней
+    st = c.get("/api/admin/stats", HTTP_AUTHORIZATION=f"Bearer {adm_tok}")
+    assert st.status_code == 200
+    assert len(_json(st)["orders_by_day"]) == 14
+
+
+@pytest.mark.django_db
+def test_v2_openapi_and_swagger_ui_available(seeded_db):
+    c = Client()
+    spec = c.get("/api/openapi.json")
+    assert spec.status_code == 200
+    data = _json(spec)
+    assert data["openapi"].startswith("3.0")
+    assert "/api/orders" in data["paths"]
+
+    docs = c.get("/api/docs")
+    assert docs.status_code == 200
+    assert "swagger-ui" in docs.content.decode("utf-8")
+
+
+@pytest.mark.django_db
+def test_v2_double_payment_without_external_id_returns_409(seeded_db):
+    c = Client()
+    cl_tok = _login(c, "client1@fasttrack.local", "Client123!")["access_token"]
+    o5 = Order.objects.get(track_number="FT-20261216-DEMO05")
+    # o5 уже оплачен в seed_demo
+    r = c.post(
+        f"/api/orders/{o5.id}/pay",
+        data=json.dumps({"method": "card"}),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {cl_tok}",
+    )
+    assert r.status_code == 409

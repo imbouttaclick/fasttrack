@@ -79,7 +79,7 @@ USE_TZ = True
 STATIC_URL = "/static/"
 CLIENT_DIST_DIR = PROJECT_ROOT / "client" / "dist"
 CLIENT_DIR = CLIENT_DIST_DIR if (CLIENT_DIST_DIR / "index.html").exists() else PROJECT_ROOT / "client" / "src"
-STATICFILES_DIRS = [CLIENT_DIR]
+STATICFILES_DIRS = [CLIENT_DIR] if CLIENT_DIR.exists() else []
 MEDIA_URL = "/media/"
 MEDIA_ROOT = PROJECT_ROOT / "server" / "media"
 
