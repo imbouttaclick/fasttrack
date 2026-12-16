@@ -1,0 +1,11 @@
+.git
+.env
+server/.venv
+server/db.sqlite3
+server/media
+server/.pytest_cache
+server/**/__pycache__
+client/node_modules
+client/dist
+docs
+*.log
