@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FastTrack — курьерская доставка и отслеживание отправлений</title>
+</head>
+<body class="ft-body d-flex flex-column min-vh-100">
+  <header class="ft-navbar navbar navbar-expand-lg sticky-top">
+    <div class="container">
+      <a class="navbar-brand ft-brand d-flex align-items-center gap-2" href="#/">
+        <span class="ft-brand-logo"><i class="bi bi-lightning-charge-fill"></i></span>
+        <span>Fast<span class="text-primary">Track</span></span>
+      </a>
+      <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse"
+              data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Меню">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1" id="nav-links"></ul>
+        <div class="d-flex align-items-center gap-2 flex-wrap" id="nav-user"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container my-4 flex-grow-1" id="app-root">
+    <div class="text-center py-5 text-secondary">
+      <div class="spinner-border text-primary mb-2" role="status"></div>
+      <div>Загрузка FastTrack...</div>
+    </div>
+  </main>
+
+  <footer class="ft-footer border-top py-4 mt-auto">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-3 small text-secondary">
+      <div class="d-flex align-items-center gap-2">
+        <span class="fw-semibold text-dark">FastTrack v2.0</span>
+        <span>•</span>
+        <span>Курьерская служба доставки и трекинга</span>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <a href="#/help" class="text-decoration-none text-secondary">Помощь</a>
+        <a href="#/privacy" class="text-decoration-none text-secondary">Политика ПДн (152-ФЗ)</a>
+        <a href="/api/docs" target="_blank" rel="noopener" class="text-decoration-none text-secondary">API Docs</a>
+        <span>ВятГУ • 2026</span>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;"></div>
+  <div id="modal-container"></div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
