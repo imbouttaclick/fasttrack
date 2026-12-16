@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.urls import path
 from django.views.static import serve
 
@@ -61,5 +61,6 @@ urlpatterns = [
     path("assets/<path:path>", serve, {"document_root": settings.CLIENT_DIR / "assets"}),
     path("css/<path:path>", serve, {"document_root": settings.CLIENT_DIR / "css"}),
     path("js/<path:path>", serve, {"document_root": settings.CLIENT_DIR / "js"}),
+    path("favicon.ico", lambda request: HttpResponse(status=204)),
     path("", spa_index),
 ]

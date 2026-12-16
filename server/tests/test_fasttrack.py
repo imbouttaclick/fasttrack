@@ -608,3 +608,16 @@ def test_v2_double_payment_without_external_id_returns_409(seeded_db):
         HTTP_AUTHORIZATION=f"Bearer {cl_tok}",
     )
     assert r.status_code == 409
+
+
+def test_unit_database_from_url_parses_render_postgres():
+    from config.settings import _database_from_url
+
+    cfg = _database_from_url("postgres://ft_user:s3cr%23et@dpg-xyz.frankfurt-postgres.render.com:5432/fasttrack_db")
+    assert cfg["ENGINE"] == "django.db.backends.postgresql"
+    assert cfg["NAME"] == "fasttrack_db"
+    assert cfg["USER"] == "ft_user"
+    assert cfg["PASSWORD"] == "s3cr#et"
+    assert cfg["HOST"] == "dpg-xyz.frankfurt-postgres.render.com"
+    assert cfg["PORT"] == "5432"
+    assert cfg["OPTIONS"]["sslmode"] == "require"

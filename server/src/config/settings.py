@@ -1,6 +1,7 @@
 import os
 import sys
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 from dotenv import load_dotenv
 
 # server/src/config/settings.py -> BASE_DIR = server/src
@@ -18,6 +19,14 @@ ALLOWED_HOSTS = [
     for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,server").split(",")
     if h.strip()
 ]
+RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+if os.environ.get("RENDER") or RENDER_EXTERNAL_HOSTNAME:
+    if ".onrender.com" not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(".onrender.com")
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
@@ -50,8 +59,32 @@ TEMPLATES = [
     }
 ]
 
+def _database_from_url(db_url: str) -> dict:
+    parsed = urlparse(db_url)
+    host = parsed.hostname or "localhost"
+    query = parse_qs(parsed.query)
+    sslmode = (query.get("sslmode") or [None])[0]
+    cfg: dict = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(parsed.path.lstrip("/")) or "fasttrack_db",
+        "USER": unquote(parsed.username or "fasttrack_user"),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": host,
+        "PORT": str(parsed.port or 5432),
+        "CONN_MAX_AGE": 60,
+    }
+    if sslmode:
+        cfg["OPTIONS"] = {"sslmode": sslmode}
+    elif host not in ("localhost", "127.0.0.1", "db"):
+        cfg["OPTIONS"] = {"sslmode": "require"}
+    return cfg
+
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 DB_ENGINE = os.environ.get("DB_ENGINE", "sqlite").lower()
-if DB_ENGINE in ("postgres", "postgresql"):
+if DATABASE_URL.startswith(("postgres://", "postgresql://")):
+    DATABASES = {"default": _database_from_url(DATABASE_URL)}
+elif DB_ENGINE in ("postgres", "postgresql"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
