@@ -28,6 +28,10 @@ class User(models.Model):
     full_name = models.CharField(max_length=150, blank=True, default="")
     phone = models.CharField(max_length=20, blank=True, default="")
     is_active = models.BooleanField(default=True)
+    notify_sms = models.BooleanField(default=True)
+    notify_email = models.BooleanField(default=True)
+    pdn_consent_at = models.DateTimeField(null=True, blank=True)
+    pdn_consent_version = models.CharField(max_length=20, blank=True, default="1.0")
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -41,6 +45,10 @@ class User(models.Model):
             "phone": self.phone,
             "role": self.role.name,
             "is_active": self.is_active,
+            "notify_sms": self.notify_sms,
+            "notify_email": self.notify_email,
+            "pdn_consent_at": self.pdn_consent_at.isoformat() if self.pdn_consent_at else None,
+            "pdn_consent_version": self.pdn_consent_version,
             "created_at": self.created_at.isoformat(),
         }
 
@@ -61,6 +69,9 @@ class CourierProfile(models.Model):
     rating = models.DecimalField(max_digits=3, decimal_places=2, default=5.00)
     is_available = models.BooleanField(default=True)
     completed_orders = models.IntegerField(default=0)
+    vehicle_type = models.CharField(max_length=50, blank=True, default="Пеший / Вело")
+    current_lat = models.FloatField(null=True, blank=True)
+    current_lng = models.FloatField(null=True, blank=True)
 
     class Meta:
         db_table = "couriers"

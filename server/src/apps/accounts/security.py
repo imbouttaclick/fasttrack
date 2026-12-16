@@ -94,6 +94,17 @@ def create_refresh_token(user: User, ttl_days: int | None = None) -> str:
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
 
+def create_reset_token(user: User, ttl_minutes: int = 15) -> str:
+    now = datetime.now(dt_timezone.utc)
+    payload = {
+        "sub": str(user.id),
+        "type": "password_reset",
+        "iat": now,
+        "exp": now + timedelta(minutes=ttl_minutes),
+    }
+    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
 def decode_token(token: str, expected_type: str = "access") -> dict:
     payload = jwt.decode(
         token,

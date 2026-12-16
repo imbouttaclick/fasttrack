@@ -92,6 +92,8 @@ class Order(models.Model):
     distance_km = models.DecimalField(max_digits=6, decimal_places=2)
     total_cost = models.DecimalField(max_digits=10, decimal_places=2)
     status = models.CharField(max_length=30, default=STATUS_CREATED)
+    parcel_description = models.CharField(max_length=250, blank=True, default="")
+    delivery_photo = models.CharField(max_length=255, blank=True, default="")
     desired_delivery_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     idempotency_key = models.CharField(max_length=64, null=True, blank=True, unique=True)
@@ -101,6 +103,16 @@ class Order(models.Model):
         ordering = ["-created_at", "-id"]
 
     def to_dict(self, include_contacts: bool = True) -> dict:
+        pickup_coords = (
+            [self.pickup_address.latitude, self.pickup_address.longitude]
+            if self.pickup_address.latitude is not None and self.pickup_address.longitude is not None
+            else None
+        )
+        delivery_coords = (
+            [self.delivery_address.latitude, self.delivery_address.longitude]
+            if self.delivery_address.latitude is not None and self.delivery_address.longitude is not None
+            else None
+        )
         data = {
             "id": self.id,
             "track_number": self.track_number,
@@ -108,12 +120,19 @@ class Order(models.Model):
             "weight_kg": str(self.weight_kg),
             "distance_km": str(self.distance_km),
             "total_cost": str(self.total_cost),
+            "tariff_id": self.tariff_id,
             "tariff_name": self.tariff.name,
             "pickup_address": self.pickup_address.address_text,
             "delivery_address": self.delivery_address.address_text,
+            "pickup_coords": pickup_coords,
+            "delivery_coords": delivery_coords,
+            "parcel_description": self.parcel_description,
+            "delivery_photo": self.delivery_photo or None,
             "courier_id": self.courier_id,
             "courier_name": self.courier.user.full_name if self.courier_id else None,
             "client_id": self.client_id,
+            "is_paid": self.payments.filter(status="SUCCEEDED").exists(),
+            "has_review": hasattr(self, "review"),
             "desired_delivery_at": (
                 self.desired_delivery_at.isoformat() if self.desired_delivery_at else None
             ),
@@ -149,6 +168,7 @@ class StatusHistory(models.Model):
             "id": self.id,
             "status": self.status,
             "comment": self.comment,
+            "changed_by_role": self.changed_by.role.name if self.changed_by_id and self.changed_by else None,
             "created_at": self.created_at.isoformat(),
         }
 
