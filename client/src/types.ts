@@ -116,6 +116,7 @@ export interface TrackingData {
   route_geometry: [number, number][];
   eta_minutes: number;
   courier_coords: [number, number] | null;
+  courier_name: string | null;
   courier_vehicle: string | null;
   delivery_photo: string | null;
   created_at: string;

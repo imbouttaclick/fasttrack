@@ -37,9 +37,9 @@ export async function renderOrder(
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
       <div>
         <h2 class="fw-bold mb-1">Оформление заказа и расчёт стоимости</h2>
-        <p class="text-secondary small mb-0">Укажите адреса или кликните точки на карте OpenStreetMap для прокладки маршрута.</p>
+        <p class="text-secondary small mb-0">Укажите адреса или отметьте точки отправления и доставки прямо на карте.</p>
       </div>
-      ${user ? "" : `<span class="badge text-bg-light border text-secondary px-3 py-2">Гостевой режим (можно привязать к ЛК позже)</span>`}
+      ${user ? "" : `<span class="badge text-bg-light border text-secondary px-3 py-2">Без регистрации</span>`}
     </div>
 
     <div class="row g-4">
@@ -102,8 +102,8 @@ export async function renderOrder(
             <div class="col-md-6">
               <label for="payment_method" class="form-label fw-semibold">Способ оплаты</label>
               <select id="payment_method" class="form-select">
-                <option value="card">Онлайн-оплата картой (ЮKassa демо)</option>
-                <option value="sbp">Система быстрых платежей (СБП демо)</option>
+                <option value="card">Банковской картой онлайн</option>
+                <option value="sbp">Система быстрых платежей (СБП)</option>
                 <option value="later">Оплатить позже в личном кабинете</option>
               </select>
             </div>
@@ -112,7 +112,7 @@ export async function renderOrder(
           <div class="form-check mb-3">
             <input class="form-check-input" type="checkbox" id="pdn_consent" checked required>
             <label class="form-check-label small text-secondary" for="pdn_consent">
-              Согласен(а) на обработку персональных данных согласно <a href="#/privacy" target="_blank">Политике 152-ФЗ</a>.
+              Согласен(а) на обработку персональных данных в соответствии с <a href="#/privacy" target="_blank">Политикой конфиденциальности (152-ФЗ)</a>.
             </label>
           </div>
 
@@ -210,9 +210,6 @@ export async function renderOrder(
           <div class="small text-secondary">Итого (${escapeHtml(calc.tariff.name)})</div>
           <div class="fw-bold text-primary fs-5">${formatMoney(calc.total_cost)}</div>
         </div>
-      </div>
-      <div class="text-end mt-2 text-secondary" style="font-size: 0.75rem;">
-        Маршрут: ${calc.route_source === "osrm" ? "дорожная сеть OSRM" : "локальный расчёт"}
       </div>
     `;
   };

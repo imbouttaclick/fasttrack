@@ -458,11 +458,32 @@ def order_detail_view(request, order_id: int):
         if is_admin:
             with transaction.atomic():
                 if "courier_id" in data:
+                    if order.status in (Order.STATUS_DELIVERED, Order.STATUS_CANCELLED):
+                        return json_error(
+                            "Нельзя менять курьера у завершённого или отменённого заказа",
+                            status=400,
+                        )
+                    old_courier_id = order.courier_id
                     cid = data["courier_id"]
                     if cid is None or cid == "":
                         order.courier = None
+                        if old_courier_id is not None and order.status in (
+                            Order.STATUS_ASSIGNED,
+                            Order.STATUS_IN_TRANSIT,
+                        ):
+                            order.status = Order.STATUS_CREATED
+                            StatusHistory.objects.create(
+                                order=order,
+                                changed_by=user,
+                                status=Order.STATUS_CREATED,
+                                comment="Курьер снят с заказа администратором",
+                            )
                     else:
-                        cp = CourierProfile.objects.filter(user_id=cid, user__is_active=True).first()
+                        cp = (
+                            CourierProfile.objects.select_related("user")
+                            .filter(user_id=cid, user__is_active=True)
+                            .first()
+                        )
                         if not cp:
                             return json_error("Активный курьер не найден", status=400)
                         order.courier = cp
@@ -472,7 +493,22 @@ def order_detail_view(request, order_id: int):
                                 order=order,
                                 changed_by=user,
                                 status=Order.STATUS_ASSIGNED,
-                                comment=f"Курьер назначен администратором ({cp.user.full_name})",
+                                comment=f"Назначен курьер: {cp.user.full_name}",
+                            )
+                            _send_order_notification(
+                                order,
+                                f"На заказ {order.track_number} назначен курьер {cp.user.full_name}.",
+                            )
+                        elif old_courier_id != cp.user_id:
+                            StatusHistory.objects.create(
+                                order=order,
+                                changed_by=user,
+                                status=order.status,
+                                comment=f"Курьер переназначен: {cp.user.full_name}",
+                            )
+                            _send_order_notification(
+                                order,
+                                f"По заказу {order.track_number} назначен новый курьер: {cp.user.full_name}.",
                             )
                 if "status" in data:
                     new_st = str(data["status"]).strip().upper()
@@ -739,6 +775,7 @@ def tracking_view(request, track_number: str):
             "route_geometry": route_info["route_geometry"],
             "eta_minutes": route_info["eta_minutes"],
             "courier_coords": courier_coords,
+            "courier_name": order.courier.user.full_name if order.courier_id else None,
             "courier_vehicle": order.courier.vehicle_type if order.courier_id else None,
             "delivery_photo": order.delivery_photo or None,
             "created_at": order.created_at.isoformat(),
