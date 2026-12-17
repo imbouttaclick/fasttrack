@@ -21,8 +21,8 @@ export async function renderTracking(
 
   root.innerHTML = `
     <div class="ft-card p-4 mb-4">
-      <h2 class="fw-bold mb-2">Публичное отслеживание отправления</h2>
-      <p class="text-secondary small mb-3">Доступно без авторизации. Персональные контакты отправителя и получателя скрыты (152-ФЗ).</p>
+      <h2 class="fw-bold mb-2">Отслеживание отправления</h2>
+      <p class="text-secondary small mb-3">Введите трек-номер отправления, чтобы узнать текущий статус и увидеть маршрут на карте.</p>
       <form id="track-search-form" class="row g-2 align-items-center mb-3">
         <div class="col-sm-8 col-md-6">
           <input type="text" id="track-input" class="form-control form-control-lg" value="${escapeHtml(initialTrack)}" placeholder="Введите трек-номер FT-..." required>
@@ -89,7 +89,7 @@ export async function renderTracking(
                 <div class="mb-2"><strong>Тариф:</strong> ${escapeHtml(data.tariff_name)} • <strong>Вес:</strong> ${escapeHtml(data.weight_kg)} кг • <strong>Дистанция:</strong> ${escapeHtml(data.distance_km)} км</div>
                 <div class="mb-2"><strong>Стоимость:</strong> <span class="text-primary fw-bold">${formatMoney(data.total_cost)}</span> • <strong>ETA:</strong> ~${data.eta_minutes} мин</div>
                 ${data.parcel_description ? `<div class="mb-2"><strong>Груз:</strong> ${escapeHtml(data.parcel_description)}</div>` : ""}
-                ${data.courier_vehicle ? `<div><strong>Курьер на маршруте:</strong> ${escapeHtml(data.courier_vehicle)}</div>` : ""}
+                ${data.courier_name ? `<div><strong>Курьер:</strong> ${escapeHtml(data.courier_name)}${data.courier_vehicle ? ` (${escapeHtml(data.courier_vehicle)})` : ""}</div>` : ""}
               </div>
 
               <h6 class="fw-bold mb-3">История статусов</h6>

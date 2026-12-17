@@ -43,9 +43,9 @@ export async function renderHome(
           <span class="badge bg-white bg-opacity-25 text-white mb-3 px-3 py-2 rounded-pill">
             <i class="bi bi-geo-alt-fill me-1"></i> Экспресс-доставка по городу и регионам
           </span>
-          <h1 class="display-5 fw-bold mb-3">Быстрая курьерская доставка с прозрачным трекингом</h1>
-          <p class="lead text-white-50 mb-4">
-            Автоматический расчёт маршрута по карте OpenStreetMap + OSRM, оформление заявки за 1 минуту без обязательной регистрации, онлайн-оплата и отслеживание курьера в реальном времени.
+          <h1 class="display-5 fw-bold mb-3">Быстрая курьерская доставка по городу и области</h1>
+          <p class="lead mb-4" style="color: rgba(255, 255, 255, 0.85);">
+            Рассчитайте точную стоимость за секунду, оформите заявку без лишних формальностей и следите за курьером на карте до самого вручения.
           </p>
           <div class="d-flex flex-wrap gap-2">
             <a href="#/order" class="btn btn-light btn-lg fw-semibold text-primary px-4">
@@ -96,29 +96,29 @@ export async function renderHome(
       <div class="col-md-3 col-6">
         <div class="ft-card p-3 h-100">
           <div class="text-primary fs-3 mb-2"><i class="bi bi-map"></i></div>
-          <h6 class="fw-bold">Маршрут по карте</h6>
-          <p class="small text-secondary mb-0">Подсказки адресов, выбор точек на карте и расчёт километража по дорогам.</p>
+          <h6 class="fw-bold">Точный расчёт по карте</h6>
+          <p class="small text-secondary mb-0">Укажите адреса или отметьте точки на карте — стоимость и время доставки рассчитаются автоматически.</p>
         </div>
       </div>
       <div class="col-md-3 col-6">
         <div class="ft-card p-3 h-100">
-          <div class="text-success fs-3 mb-2"><i class="bi bi-shield-lock"></i></div>
-          <h6 class="fw-bold">Безопасность 152-ФЗ</h6>
-          <p class="small text-secondary mb-0">Argon2id, JWT-токены, аудит действий, право на удаление ПДн.</p>
+          <div class="text-success fs-3 mb-2"><i class="bi bi-shield-check"></i></div>
+          <h6 class="fw-bold">Надёжность и сохранность</h6>
+          <p class="small text-secondary mb-0">Бережная доставка, контроль на каждом этапе и конфиденциальность ваших данных.</p>
         </div>
       </div>
       <div class="col-md-3 col-6">
         <div class="ft-card p-3 h-100">
           <div class="text-warning fs-3 mb-2"><i class="bi bi-bell"></i></div>
-          <h6 class="fw-bold">SMS и Email</h6>
-          <p class="small text-secondary mb-0">Мгновенные уведомления при взятии заказа курьером и доставке.</p>
+          <h6 class="fw-bold">Уведомления о доставке</h6>
+          <p class="small text-secondary mb-0">Сообщим по SMS и почте, когда курьер примет заказ, выедет к вам и вручит посылку.</p>
         </div>
       </div>
       <div class="col-md-3 col-6">
         <div class="ft-card p-3 h-100">
           <div class="text-info fs-3 mb-2"><i class="bi bi-qr-code"></i></div>
-          <h6 class="fw-bold">Накладная и QR</h6>
-          <p class="small text-secondary mb-0">Печатная квитанция с QR-кодом и фото-подтверждением вручения.</p>
+          <h6 class="fw-bold">Накладная и фотоотчёт</h6>
+          <p class="small text-secondary mb-0">Печатная накладная с QR-кодом и фото-подтверждение вручения в личном кабинете.</p>
         </div>
       </div>
     </section>

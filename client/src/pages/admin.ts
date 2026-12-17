@@ -10,7 +10,8 @@ import {
   Tooltip,
 } from "chart.js";
 import { api, authStore } from "../api";
-import { escapeHtml, formatDateTime, formatMoney, statusBadgeHtml } from "../ui/format";
+import type { OrderStatus } from "../types";
+import { STATUS_META, escapeHtml, formatDateTime, formatMoney, statusBadgeHtml } from "../ui/format";
 import { showToast } from "../ui/toast";
 
 Chart.register(
@@ -87,11 +88,11 @@ export async function renderAdmin(
         <div class="col-md-3">
           <select id="adm-ord-status" class="form-select form-select-sm">
             <option value="">Все статусы</option>
-            <option value="CREATED">CREATED</option>
-            <option value="ASSIGNED">ASSIGNED</option>
-            <option value="IN_TRANSIT">IN_TRANSIT</option>
-            <option value="DELIVERED">DELIVERED</option>
-            <option value="CANCELLED">CANCELLED</option>
+            <option value="CREATED">Ожидает курьера</option>
+            <option value="ASSIGNED">Принят курьером</option>
+            <option value="IN_TRANSIT">В пути</option>
+            <option value="DELIVERED">Доставлен</option>
+            <option value="CANCELLED">Отменён</option>
           </select>
         </div>
         <div class="col-md-2">
@@ -155,7 +156,7 @@ export async function renderAdmin(
 
     document.getElementById("admin-kpi")!.innerHTML = `
       <div class="col-6 col-md-3"><div class="ft-card p-3"><div class="small text-secondary">Всего заказов</div><div class="fs-3 fw-bold">${st.total_orders}</div></div></div>
-      <div class="col-6 col-md-3"><div class="ft-card p-3"><div class="small text-secondary">Выручка (SUCCEEDED)</div><div class="fs-3 fw-bold text-success">${formatMoney(st.revenue)}</div></div></div>
+      <div class="col-6 col-md-3"><div class="ft-card p-3"><div class="small text-secondary">Выручка</div><div class="fs-3 fw-bold text-success">${formatMoney(st.revenue)}</div></div></div>
       <div class="col-6 col-md-3"><div class="ft-card p-3"><div class="small text-secondary">Пользователей</div><div class="fs-3 fw-bold">${st.total_users}</div></div></div>
       <div class="col-6 col-md-3"><div class="ft-card p-3"><div class="small text-secondary">Средний рейтинг</div><div class="fs-3 fw-bold text-warning">${st.avg_rating} ★</div></div></div>
     `;
@@ -202,7 +203,7 @@ export async function renderAdmin(
         new Chart(statusCanvas, {
           type: "doughnut",
           data: {
-            labels: keys,
+            labels: keys.map((k) => STATUS_META[k as OrderStatus]?.label || k),
             datasets: [
               {
                 data: keys.map((k) => st.by_status[k]),
@@ -263,12 +264,16 @@ export async function renderAdmin(
                     <td>${statusBadgeHtml(o.status)}</td>
                     <td class="fw-semibold text-nowrap">${formatMoney(o.total_cost)}</td>
                     <td>
-                      <select class="form-select form-select-sm adm-assign-sel" data-id="${o.id}" style="min-width: 150px;">
-                        <option value="">Не назначен</option>
-                        ${courierOptions
-                          .map((c) => `<option value="${c.user_id}" ${o.courier_id === c.user_id ? "selected" : ""}>${escapeHtml(c.full_name)}</option>`)
-                          .join("")}
-                      </select>
+                      ${
+                        o.status === "DELIVERED" || o.status === "CANCELLED"
+                          ? `<span class="text-secondary">${escapeHtml(o.courier_name || "Не назначен")}</span>`
+                          : `<select class="form-select form-select-sm adm-assign-sel" data-id="${o.id}" style="min-width: 150px;">
+                              <option value="">Не назначен</option>
+                              ${courierOptions
+                                .map((c) => `<option value="${c.user_id}" ${o.courier_id === c.user_id ? "selected" : ""}>${escapeHtml(c.full_name)}</option>`)
+                                .join("")}
+                            </select>`
+                      }
                     </td>
                     <td class="text-nowrap">
                       ${o.status === "CREATED" || o.status === "ASSIGNED" ? `<button type="button" class="btn btn-sm btn-outline-danger adm-cancel-ord" data-id="${o.id}">Отменить</button>` : "—"}
@@ -287,10 +292,11 @@ export async function renderAdmin(
         const val = sel.value ? Number(sel.value) : null;
         try {
           await api.adminUpdateOrder(Number(sel.dataset.id), { courier_id: val });
-          showToast("Назначение курьера сохранено", "success");
-          await loadOrders();
+          showToast("Курьер успешно обновлён", "success");
+          await Promise.all([loadOrders(), loadStats()]);
         } catch (err) {
           showToast(err instanceof Error ? err.message : "Ошибка назначения", "danger");
+          await loadOrders();
         }
       });
     });

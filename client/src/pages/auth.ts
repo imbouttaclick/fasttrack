@@ -64,7 +64,7 @@ export function renderAuth(
             <div class="form-check mb-3">
               <input class="form-check-input" type="checkbox" id="reg-pdn" required>
               <label class="form-check-label small text-secondary" for="reg-pdn">
-                Даю согласие на обработку ПДн согласно <a href="#/privacy" target="_blank">Политике ФЗ № 152-ФЗ</a>.
+                Согласен(а) на обработку персональных данных в соответствии с <a href="#/privacy" target="_blank">Политикой конфиденциальности (152-ФЗ)</a>.
               </label>
             </div>
             <button type="submit" class="btn btn-primary w-100 fw-semibold">Создать аккаунт клиента</button>

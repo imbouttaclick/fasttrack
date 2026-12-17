@@ -621,3 +621,38 @@ def test_unit_database_from_url_parses_render_postgres():
     assert cfg["HOST"] == "dpg-xyz.frankfurt-postgres.render.com"
     assert cfg["PORT"] == "5432"
     assert cfg["OPTIONS"]["sslmode"] == "require"
+
+
+@pytest.mark.django_db
+def test_v2_admin_reassign_courier_updates_order_and_tracking(seeded_db):
+    c = Client()
+    adm_tok = _login(c, "admin@fasttrack.local", "Admin123!")["access_token"]
+    o2 = Order.objects.get(track_number="FT-20261215-DEMO02")
+    petrov = User.objects.get(email="courier1@fasttrack.local")
+
+    upd = c.patch(
+        f"/api/orders/{o2.id}",
+        data=json.dumps({"courier_id": petrov.id}),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {adm_tok}",
+    )
+    assert upd.status_code == 200
+    assert _json(upd)["order"]["courier_id"] == petrov.id
+    assert _json(upd)["order"]["courier_name"] == "Петров Дмитрий Олегович"
+
+    tr = c.get("/api/tracking/FT-20261215-DEMO02")
+    assert tr.status_code == 200
+    tr_data = _json(tr)
+    assert tr_data["courier_name"] == "Петров Дмитрий Олегович"
+    assert tr_data["courier_coords"] == [58.6001, 49.658]
+    assert any("Петров Дмитрий Олегович" in h["comment"] for h in tr_data["history"])
+
+    # У доставленного заказа менять курьера нельзя
+    o1 = Order.objects.get(track_number="FT-20261215-DEMO01")
+    forbidden = c.patch(
+        f"/api/orders/{o1.id}",
+        data=json.dumps({"courier_id": petrov.id}),
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {adm_tok}",
+    )
+    assert forbidden.status_code == 400

@@ -65,9 +65,9 @@ export async function renderCabinet(
 
     <div id="cab-tab-claim" class="d-none">
       <div class="ft-card p-4" style="max-width: 560px;">
-        <h5 class="fw-bold mb-2">Привязать гостевой заказ к аккаунту</h5>
+        <h5 class="fw-bold mb-2">Привязать заказ, оформленный без входа</h5>
         <p class="small text-secondary mb-3">
-          Если вы оформили заказ без входа (например, тестовый <code>FT-20261216-GUEST1</code>), укажите трек-номер и телефон/email отправителя для привязки.
+          Если вы оформили доставку без авторизации, укажите её трек-номер и телефон или email отправителя, чтобы добавить заказ в свою историю.
         </p>
         <form id="claim-form">
           <div class="mb-3">
@@ -127,11 +127,11 @@ export async function renderCabinet(
           </form>
 
           <div class="ft-card border-danger p-4">
-            <h6 class="fw-bold text-danger mb-2"><i class="bi bi-exclamation-triangle me-1"></i>Удаление персональных данных (152-ФЗ)</h6>
+            <h6 class="fw-bold text-danger mb-2"><i class="bi bi-exclamation-triangle me-1"></i>Удаление аккаунта</h6>
             <p class="small text-secondary mb-3">
-              При подтверждении ваши ФИО, email и телефон будут обезличены, а учётная запись деактивирована без возможности восстановления входа.
+              При подтверждении ваши персональные данные будут обезличены, а учётная запись деактивирована без возможности восстановления входа.
             </p>
-            <button type="button" id="erase-pdn-btn" class="btn btn-outline-danger btn-sm">Удалить мои ПДн и выйти</button>
+            <button type="button" id="erase-pdn-btn" class="btn btn-outline-danger btn-sm">Удалить аккаунт и выйти</button>
           </div>
         </div>
       </div>
@@ -238,11 +238,11 @@ export async function renderCabinet(
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content">
             <div class="modal-header">
-              <h5 class="modal-title fw-bold">Онлайн-оплата ЮKassa (Демо)</h5>
+              <h5 class="modal-title fw-bold">Онлайн-оплата заказа</h5>
               <button type="button" class="btn-close" id="pay-close"></button>
             </div>
             <div class="modal-body">
-              <p class="small text-secondary">Выберите тестовый способ оплаты заказа #${orderId}:</p>
+              <p class="small text-secondary">Выберите способ оплаты заказа #${orderId}:</p>
               <select id="pay-method-select" class="form-select mb-3">
                 <option value="card">Банковская карта (МИР / Visa / MasterCard)</option>
                 <option value="sbp">СБП (Система быстрых платежей)</option>
@@ -474,7 +474,7 @@ export async function renderCabinet(
       await api.deleteMe();
       authStore.clear();
       onAuthChange();
-      showToast("Персональные данные удалены (152-ФЗ)", "info");
+      showToast("Учётная запись и персональные данные удалены", "info");
       navigate("#/");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Ошибка удаления", "danger");
