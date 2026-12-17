@@ -151,7 +151,7 @@ class Command(BaseCommand):
         for idx, (st, msg) in enumerate([
             (Order.STATUS_CREATED, "Заявка оформлена"),
             (Order.STATUS_ASSIGNED, "Заказ принят курьером (Соколов И.А.)"),
-            (Order.STATUS_IN_TRANSIT, "В пути к получателю по Октябрьскому проспекту"),
+            (Order.STATUS_IN_TRANSIT, "В пути к получателю"),
         ]):
             StatusHistory.objects.create(
                 order=o2, changed_by=courier2_u, status=st, comment=msg,
