@@ -464,6 +464,7 @@ def order_detail_view(request, order_id: int):
                             status=400,
                         )
                     old_courier_id = order.courier_id
+                    old_courier_name = order.courier.user.full_name if order.courier_id else None
                     cid = data["courier_id"]
                     if cid is None or cid == "":
                         order.courier = None
@@ -476,7 +477,7 @@ def order_detail_view(request, order_id: int):
                                 order=order,
                                 changed_by=user,
                                 status=Order.STATUS_CREATED,
-                                comment="Курьер снят с заказа администратором",
+                                comment=f"Курьер ({old_courier_name}) снят с заказа администратором",
                             )
                     else:
                         cp = (
@@ -503,12 +504,16 @@ def order_detail_view(request, order_id: int):
                             StatusHistory.objects.create(
                                 order=order,
                                 changed_by=user,
-                                status=order.status,
-                                comment=f"Курьер переназначен: {cp.user.full_name}",
+                                status="REASSIGNED",
+                                comment=(
+                                    f"Заказ переназначен другому курьеру: {old_courier_name} -> {cp.user.full_name}"
+                                    if old_courier_name
+                                    else f"Назначен курьер: {cp.user.full_name}"
+                                ),
                             )
                             _send_order_notification(
                                 order,
-                                f"По заказу {order.track_number} назначен новый курьер: {cp.user.full_name}.",
+                                f"Заказ {order.track_number} переназначен курьеру {cp.user.full_name}.",
                             )
                 if "status" in data:
                     new_st = str(data["status"]).strip().upper()

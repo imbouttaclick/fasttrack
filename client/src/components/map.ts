@@ -1,4 +1,16 @@
-import L from "leaflet";
+import Feature from "ol/Feature";
+import Map from "ol/Map";
+import Overlay from "ol/Overlay";
+import View from "ol/View";
+import { boundingExtent } from "ol/extent";
+import LineString from "ol/geom/LineString";
+import TileLayer from "ol/layer/Tile";
+import VectorLayer from "ol/layer/Vector";
+import { fromLonLat, toLonLat } from "ol/proj";
+import OSM from "ol/source/OSM";
+import VectorSource from "ol/source/Vector";
+import Stroke from "ol/style/Stroke";
+import Style from "ol/style/Style";
 
 export interface RouteMapOptions {
   containerId: string;
@@ -7,45 +19,64 @@ export interface RouteMapOptions {
   onMapClick?: (lat: number, lng: number) => void;
 }
 
-function makePinIcon(label: string, cls: string): L.DivIcon {
-  return L.divIcon({
-    className: "",
-    html: `<div class="ft-pin-badge ${cls}">${label}</div>`,
-    iconSize: [32, 32],
-    iconAnchor: [16, 16],
-    popupAnchor: [0, -18],
-  });
-}
-
 export class DeliveryMap {
-  private map: L.Map;
-  private layerGroup: L.LayerGroup;
+  private map: Map;
+  private vectorSource: VectorSource;
+  private overlays: Overlay[] = [];
 
   constructor(opts: RouteMapOptions) {
-    this.map = L.map(opts.containerId, {
-      center: opts.center || [58.6005, 49.654],
-      zoom: opts.zoom || 12,
-      attributionControl: true,
+    this.vectorSource = new VectorSource();
+
+    const tileLayer = new TileLayer({
+      source: new OSM({
+        attributions: "&copy; OpenStreetMap",
+      }),
     });
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap",
-      maxZoom: 19,
-    }).addTo(this.map);
+    const routeLayer = new VectorLayer({
+      source: this.vectorSource,
+      style: new Style({
+        stroke: new Stroke({
+          color: "#2563eb",
+          width: 5,
+        }),
+      }),
+    });
 
-    this.layerGroup = L.layerGroup().addTo(this.map);
+    const initCenter = opts.center || [58.6005, 49.654];
+    this.map = new Map({
+      target: opts.containerId,
+      layers: [tileLayer, routeLayer],
+      view: new View({
+        center: fromLonLat([initCenter[1], initCenter[0]]),
+        zoom: opts.zoom || 12,
+      }),
+    });
 
     if (opts.onMapClick) {
-      this.map.on("click", (e: L.LeafletMouseEvent) => {
-        opts.onMapClick?.(
-          Number(e.latlng.lat.toFixed(6)),
-          Number(e.latlng.lng.toFixed(6))
-        );
+      this.map.on("singleclick", (evt) => {
+        const [lon, lat] = toLonLat(evt.coordinate);
+        opts.onMapClick?.(Number(lat.toFixed(6)), Number(lon.toFixed(6)));
       });
     }
 
-    // Небольшой reflow после монтирования в DOM
-    setTimeout(() => this.map.invalidateSize(), 150);
+    setTimeout(() => this.map.updateSize(), 150);
+  }
+
+  private addMarker(lat: number, lng: number, html: string, cls: string, title: string): Overlay {
+    const el = document.createElement("div");
+    el.className = `ft-pin-badge ${cls}`;
+    el.innerHTML = html;
+    el.title = title;
+    const overlay = new Overlay({
+      element: el,
+      position: fromLonLat([lng, lat]),
+      positioning: "center-center",
+      stopEvent: false,
+    });
+    this.map.addOverlay(overlay);
+    this.overlays.push(overlay);
+    return overlay;
   }
 
   renderRoute(params: {
@@ -57,49 +88,54 @@ export class DeliveryMap {
     courier?: [number, number] | null;
     courierLabel?: string;
   }): void {
-    this.layerGroup.clearLayers();
-    const bounds: L.LatLngExpression[] = [];
+    this.vectorSource.clear();
+    this.overlays.forEach((o) => this.map.removeOverlay(o));
+    this.overlays = [];
+
+    const coords3857: number[][] = [];
 
     if (params.geometry && params.geometry.length >= 2) {
-      L.polyline(params.geometry, {
-        color: "#2563eb",
-        weight: 5,
-        opacity: 0.85,
-      }).addTo(this.layerGroup);
-      for (const pt of params.geometry) {
-        bounds.push(pt);
-      }
+      const lineCoords = params.geometry.map((pt) => fromLonLat([pt[1], pt[0]]));
+      this.vectorSource.addFeature(new Feature({ geometry: new LineString(lineCoords) }));
+      lineCoords.forEach((c) => coords3857.push(c));
     }
 
     if (params.pickup) {
-      L.marker(params.pickup, { icon: makePinIcon("А", "ft-pin-a") })
-        .bindPopup(`<b>Откуда:</b> ${params.pickupLabel || "Точка А"}`)
-        .addTo(this.layerGroup);
-      bounds.push(params.pickup);
+      this.addMarker(params.pickup[0], params.pickup[1], "А", "ft-pin-a", `Откуда: ${params.pickupLabel || "Точка А"}`);
+      coords3857.push(fromLonLat([params.pickup[1], params.pickup[0]]));
     }
 
     if (params.delivery) {
-      L.marker(params.delivery, { icon: makePinIcon("Б", "ft-pin-b") })
-        .bindPopup(`<b>Куда:</b> ${params.deliveryLabel || "Точка Б"}`)
-        .addTo(this.layerGroup);
-      bounds.push(params.delivery);
+      this.addMarker(params.delivery[0], params.delivery[1], "Б", "ft-pin-b", `Куда: ${params.deliveryLabel || "Точка Б"}`);
+      coords3857.push(fromLonLat([params.delivery[1], params.delivery[0]]));
     }
 
     if (params.courier) {
-      L.marker(params.courier, { icon: makePinIcon('<i class="bi bi-truck"></i>', "ft-pin-courier") })
-        .bindPopup(`<b>Курьер:</b> ${params.courierLabel || "На маршруте"}`)
-        .addTo(this.layerGroup);
-      bounds.push(params.courier);
+      this.addMarker(
+        params.courier[0],
+        params.courier[1],
+        '<i class="bi bi-truck"></i>',
+        "ft-pin-courier",
+        `Курьер: ${params.courierLabel || "На маршруте"}`
+      );
+      coords3857.push(fromLonLat([params.courier[1], params.courier[0]]));
     }
 
-    if (bounds.length >= 2) {
-      this.map.fitBounds(L.latLngBounds(bounds), { padding: [36, 36], maxZoom: 15 });
-    } else if (bounds.length === 1) {
-      this.map.setView(bounds[0], 14);
+    if (coords3857.length >= 2) {
+      this.map.getView().fit(boundingExtent(coords3857), {
+        padding: [44, 44, 44, 44],
+        maxZoom: 15,
+        duration: 200,
+      });
+    } else if (coords3857.length === 1) {
+      this.map.getView().setCenter(coords3857[0]);
+      this.map.getView().setZoom(14);
     }
   }
 
   destroy(): void {
-    this.map.remove();
+    this.overlays.forEach((o) => this.map.removeOverlay(o));
+    this.overlays = [];
+    this.map.setTarget(undefined);
   }
 }

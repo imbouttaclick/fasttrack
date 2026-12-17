@@ -7,6 +7,8 @@ export type OrderStatus =
   | "DELIVERED"
   | "CANCELLED";
 
+export type HistoryStatus = OrderStatus | "REASSIGNED";
+
 export interface User {
   id: number;
   email: string;
@@ -54,7 +56,7 @@ export interface ReviewInfo {
 
 export interface StatusHistoryItem {
   id: number;
-  status: OrderStatus;
+  status: HistoryStatus;
   comment: string;
   changed_by_role?: string | null;
   created_at: string;
