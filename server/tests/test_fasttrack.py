@@ -645,7 +645,10 @@ def test_v2_admin_reassign_courier_updates_order_and_tracking(seeded_db):
     tr_data = _json(tr)
     assert tr_data["courier_name"] == "Петров Дмитрий Олегович"
     assert tr_data["courier_coords"] == [58.6001, 49.658]
-    assert any("Петров Дмитрий Олегович" in h["comment"] for h in tr_data["history"])
+    assert any(
+        h["status"] == "REASSIGNED" and "Заказ переназначен другому курьеру" in h["comment"]
+        for h in tr_data["history"]
+    )
 
     # У доставленного заказа менять курьера нельзя
     o1 = Order.objects.get(track_number="FT-20261215-DEMO01")

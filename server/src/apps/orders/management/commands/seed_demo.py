@@ -91,6 +91,24 @@ class Command(BaseCommand):
         )
 
         if Order.objects.exists():
+            StatusHistory.objects.filter(comment__icontains="Октябрьскому").update(
+                comment="В пути к получателю"
+            )
+            demo2 = Order.objects.select_related("courier__user").filter(
+                track_number="FT-20261215-DEMO02"
+            ).first()
+            if (
+                demo2
+                and demo2.courier_id
+                and demo2.courier_id != courier2_u.id
+                and not demo2.history.filter(status="REASSIGNED").exists()
+            ):
+                StatusHistory.objects.create(
+                    order=demo2,
+                    changed_by=admin_u,
+                    status="REASSIGNED",
+                    comment=f"Заказ переназначен другому курьеру: {courier2_u.full_name} -> {demo2.courier.user.full_name}",
+                )
             self.stdout.write(self.style.SUCCESS("Демо-данные уже присутствуют в БД."))
             return
 
