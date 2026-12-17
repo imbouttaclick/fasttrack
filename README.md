@@ -7,7 +7,7 @@
 ## Стек технологий
 
 - **Бэкенд:** Python 3.12, Django 6, REST API (`JSON`), Argon2id (`argon2-cffi`), JWT (`HS256` access + refresh + password reset), OpenAPI 3.0.3 / Swagger UI (`/api/docs`)
-- **Фронтенд:** TypeScript 5, Vite 6, Bootstrap 5, Bootstrap Icons, Leaflet + OpenStreetMap + OSRM (карты и маршрутизация), Chart.js (аналитика), QRCode (накладные)
+- **Фронтенд:** TypeScript 5, Vite 6, Bootstrap 5, Bootstrap Icons, OpenLayers (`ol`) + OpenStreetMap + OSRM (карты и маршрутизация), Chart.js (аналитика), QRCode (накладные)
 - **База данных:** PostgreSQL 18 (в Docker и промышленном контуре), SQLite (для быстрого автономного прогона)
 - **Инфраструктура и деплой:** Docker, Docker Compose, Gunicorn, Nginx (2-stage сборка фронтенда), пример конфигурации Caddy для авто-HTTPS на VDS
 
@@ -49,7 +49,7 @@ fasttrack/
 │   ├── tests/                 # Модульные, интеграционные и ИБ-тесты (pytest)
 │   ├── migrations/            # SQL-скрипты схемы и начальных данных
 │   └── requirements.txt
-├── client/                    # Клиентская часть (Vite + TypeScript + Bootstrap 5 + Leaflet)
+├── client/                    # Клиентская часть (Vite + TypeScript + Bootstrap 5 + OpenLayers)
 │   ├── index.html
 │   ├── package.json
 │   └── src/

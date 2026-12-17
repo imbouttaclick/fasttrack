@@ -257,6 +257,18 @@
   background: var(--ft-surface);
 }
 
+.ol-control button {
+  background-color: rgba(255, 255, 255, 0.92);
+  color: var(--ft-ink);
+  border: 1px solid var(--ft-border);
+  font-weight: 700;
+}
+
+.ol-attribution {
+  font-size: 0.72rem;
+  background: rgba(255, 255, 255, 0.85);
+}
+
 @media (max-width: 576px) {
   .ft-stepper {
     grid-template-columns: repeat(2, 1fr);

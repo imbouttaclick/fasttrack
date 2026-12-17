@@ -1,8 +1,9 @@
-import type { OrderStatus } from "../types";
+import type { HistoryStatus } from "../types";
 
-export const STATUS_META: Record<OrderStatus, { label: string; badge: string; icon: string }> = {
+export const STATUS_META: Record<HistoryStatus, { label: string; badge: string; icon: string }> = {
   CREATED: { label: "Ожидает курьера", badge: "bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle", icon: "bi-clock" },
   ASSIGNED: { label: "Принят курьером", badge: "bg-info-subtle text-info-emphasis border border-info-subtle", icon: "bi-person-check" },
+  REASSIGNED: { label: "Смена курьера", badge: "bg-warning-subtle text-warning-emphasis border border-warning-subtle", icon: "bi-arrow-left-right" },
   IN_TRANSIT: { label: "В пути", badge: "bg-primary-subtle text-primary-emphasis border border-primary-subtle", icon: "bi-truck" },
   DELIVERED: { label: "Доставлен", badge: "bg-success-subtle text-success-emphasis border border-success-subtle", icon: "bi-check-circle-fill" },
   CANCELLED: { label: "Отменён", badge: "bg-danger-subtle text-danger-emphasis border border-danger-subtle", icon: "bi-x-circle" },
@@ -37,7 +38,7 @@ export function formatDateTime(iso: string | null | undefined): string {
   });
 }
 
-export function statusBadgeHtml(status: OrderStatus): string {
+export function statusBadgeHtml(status: HistoryStatus): string {
   const meta = STATUS_META[status] || { label: status, badge: "bg-secondary text-white", icon: "bi-tag" };
   return `<span class="badge rounded-pill ${meta.badge} px-2 py-1"><i class="bi ${meta.icon} me-1"></i>${escapeHtml(meta.label)}</span>`;
 }
