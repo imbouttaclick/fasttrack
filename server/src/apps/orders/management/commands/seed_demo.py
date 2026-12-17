@@ -67,7 +67,10 @@ class Command(BaseCommand):
         client2 = ensure_user("client2@fasttrack.local", "Client123!", r_client, "Смирнова Мария Павловна", "+79002223344")
         courier1_u = ensure_user("courier1@fasttrack.local", "Courier123!", r_courier, "Петров Дмитрий Олегович", "+79003334455")
         courier2_u = ensure_user("courier2@fasttrack.local", "Courier123!", r_courier, "Соколов Игорь Андреевич", "+79004445566")
-        admin_u = ensure_user("admin@fasttrack.local", "Admin123!", r_admin, "Федоров Иван Александрович", "+79009990000")
+        admin_u = ensure_user("admin@fasttrack.local", "Admin123!", r_admin, "Федоров Иван Алексеевич", "+79009990000")
+        if admin_u.full_name == "Федоров Иван Александрович":
+            admin_u.full_name = "Федоров Иван Алексеевич"
+            admin_u.save(update_fields=["full_name"])
 
         cp1, _ = CourierProfile.objects.get_or_create(
             user=courier1_u,
